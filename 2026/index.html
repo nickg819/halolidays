@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=390">
 <meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GkjMO/o8B8fKFl1TWdg6RaDew+KASnLkCpNy2AXHMT4='; connect-src 'self' [SUPABASE URL] http://localhost:54329; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:">
 <title>Halolidays 2026</title>
 <meta name="description" content="Halolidays 2026. Friday, January 1, 2027 at 4 PM.">
 <meta property="og:title" content="Halolidays 2026">
@@ -18,10 +19,53 @@
 html,body{margin:0;background:#FBF8F3}
 a{color:inherit;text-decoration:none}a:hover{color:#8E0B20}
 .invite{margin:0 auto}
+[hidden]{display:none!important}
+.panel{max-width:342px;margin:0 auto 28px;background:#FFFFFF;box-shadow:0 8px 28px rgba(60,40,20,0.14);padding:26px 22px;box-sizing:border-box;font-family:'Josefin Sans',sans-serif;color:#2B2B2B;font-size:16px;line-height:1.4}
+.panel h2{margin:0 0 16px;font-family:Gloock,serif;font-weight:400;font-size:34px;line-height:1;color:#C8102E;text-align:center}
+.panel p{margin:0}
+.form{display:flex;flex-direction:column;gap:16px;margin:0}
+.field{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;min-width:0}
+.label{font-weight:600;font-size:15px;padding:0}
+.input{font:inherit;color:#2B2B2B;background:#FFFFFF;border:1px solid #3A3A3A;border-radius:6px;min-height:48px;padding:10px 12px;box-sizing:border-box;width:100%}
+textarea.input{min-height:96px;resize:vertical}
+.input-short{width:110px}
+.input:focus,.choice input:focus-visible+span,.btn:focus-visible{outline:3px solid #1F7A5C;outline-offset:2px}
+.input[aria-invalid="true"]{border-color:#C8102E}
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.choice{position:relative;display:block;cursor:pointer}
+.choice input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.choice span{display:flex;align-items:center;justify-content:center;min-height:56px;padding:6px;border:1px solid #3A3A3A;border-radius:6px;font-weight:600;text-align:center;box-sizing:border-box}
+.choice input:checked+span{background:#C8102E;border-color:#C8102E;color:#FFFFFF}
+.counter{font-size:13px;color:#5A5A5A;text-align:right}
+.error{color:#A50D26;font-size:14px;font-weight:600}
+.form-error{display:flex;flex-direction:column;gap:8px}
+.form-error:empty{display:none}
+.btn{font:inherit;font-weight:600;min-height:48px;padding:12px 20px;border-radius:6px;cursor:pointer;box-sizing:border-box}
+.btn-primary{background:#C8102E;color:#FFFFFF;border:1px solid #C8102E}
+.btn-primary:hover{background:#8E0B20;border-color:#8E0B20}
+.btn-secondary{background:#FFFFFF;color:#1F7A5C;border:2px solid #1F7A5C}
+.btn-secondary:hover{background:#EEF6F2}
+.btn:disabled{opacity:0.6;cursor:default}
+.btn-small{padding:10px 16px}
+.panel>div>.btn,.form>.btn{width:100%}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.notice{background:#FBF3E3;border-left:4px solid #E9B44C;padding:10px 12px;margin-bottom:16px}
+.status{font-weight:600;margin-bottom:12px}
+.hint{color:#5A5A5A;text-align:center;margin-bottom:16px}
+.reply{margin:0 0 18px;display:grid;grid-template-columns:auto 1fr;gap:6px 14px}
+.reply dt{font-weight:600}
+.reply dd{margin:0;overflow-wrap:anywhere}
+.list-notice{margin-bottom:12px}
+.list-notice:empty{display:none}
+.dish-list{list-style:none;margin:0 0 16px;padding:0}
+.dish-row{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-bottom:1px solid #E6DED2}
+.dish-row:first-child{border-top:1px solid #E6DED2}
+.dish-text{overflow-wrap:anywhere}
+.dish-text strong{color:#1F7A5C;margin-right:4px}
 </style>
 </head>
 <body>
-<main>
+<main data-year="2026">
 <div class="invite" style="position: relative; width: 390px; height: 900px; overflow: hidden; background: #FBF8F3; font-family: 'Josefin Sans', sans-serif; color: #2B2B2B">
 <svg aria-hidden="true" width="390" height="200" viewBox="0 0 390 200" style="position: absolute; left: 0; top: 0">
 <path d="M-10 20 Q195 190 400 20" fill="none" stroke="#1F6B4F" stroke-width="16" stroke-linecap="round"/>
@@ -67,6 +111,25 @@ a{color:inherit;text-decoration:none}a:hover{color:#8E0B20}
 <p style="margin: 0; font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 600; font-size: 20px; line-height: 1.2; color: #C8102E">Bring the whole family!</p>
 </div>
 </div>
+<section id="rsvp" class="panel" aria-labelledby="rsvp-title">
+<h2 id="rsvp-title">Reply</h2>
+<noscript><p>Text [RSVP PHONE] to reply.</p></noscript>
+<div id="rsvp-app"></div>
+</section>
+<section id="food" class="panel" aria-labelledby="food-title">
+<h2 id="food-title">Food</h2>
+<noscript><p>Turn on JavaScript to see and add dishes.</p></noscript>
+<div id="food-app"></div>
+</section>
 </main>
+<script type="module">
+import { mountRsvp } from '/js/rsvp.js';
+import { mountDishes } from '/js/dishes.js';
+const year = Number(document.querySelector('main')?.getAttribute('data-year'));
+const rsvp = document.getElementById('rsvp-app');
+const food = document.getElementById('food-app');
+if (rsvp) mountRsvp(rsvp, { year });
+if (food) mountDishes(food, { year });
+</script>
 </body>
 </html>
