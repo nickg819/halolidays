@@ -1,0 +1,3 @@
+supabase/config.toml
+supabase/migrations/20261209000000_rsvps_dishes.sql
+supabase/seed.sql

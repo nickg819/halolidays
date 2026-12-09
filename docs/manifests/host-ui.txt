@@ -1,0 +1,3 @@
+host/index.html
+js/host.js
+js/auth.js

@@ -1,0 +1,2 @@
+-- Local seed data only (never pushed to production).
+-- Two fake rsvps and two fake dishes for 2026 with known test tokens. No real names.
