@@ -246,7 +246,18 @@ function isAuthError(err) {
 }
 
 /**
+ * @param {unknown} err
+ * @returns {boolean}
+ */
+function isPermissionError(err) {
+  return err instanceof ApiError && err.kind === 'permission';
+}
+
+const NO_PERMISSION = "You don't have permission to do that.";
+
+/**
  * Run a host call with the current token. On 401, refresh once and retry.
+ * A network failure during refresh rejects with ApiError 'network' and keeps the session.
  * @template T
  * @param {(token: string) => Promise<T>} fn
  * @returns {Promise<T>}
@@ -285,7 +296,7 @@ async function authed(fn) {
  * @returns {Promise<void>}
  */
 export async function mountHost(el, { year }) {
-  readSessionFromHash();
+  const link = readSessionFromHash();
 
   /** @type {Rsvp[]} */
   let rsvps = [];
@@ -344,8 +355,11 @@ export async function mountHost(el, { year }) {
       try {
         await requestLink(email);
         box.replaceChildren(h('p', { className: 'host-sent', text: 'Check your email for a sign-in link.' }));
-      } catch {
-        error.textContent = "Couldn't send the link. Check your connection and try again.";
+      } catch (err) {
+        error.textContent =
+          err instanceof ApiError && err.code === 'rate_limited'
+            ? 'Too many tries. Wait a few minutes and try again.'
+            : "Couldn't send the link. Check your connection and try again.";
         submit.disabled = false;
         submit.textContent = 'Send sign-in link';
       }
@@ -376,7 +390,7 @@ export async function mountHost(el, { year }) {
       renderSignIn('Your session ended. Sign in again.');
       return;
     }
-    say(message);
+    say(isPermissionError(err) ? NO_PERMISSION : message);
   }
 
   const totalsBox = h('div', { className: 'host-totals' });
@@ -547,7 +561,11 @@ export async function mountHost(el, { year }) {
     say('');
     try {
       const rows = await authed((token) =>
-        hostPatch(`/rest/v1/dishes?id=eq.${encodeURIComponent(d.id)}`, next, token),
+        hostPatch(
+          `/rest/v1/dishes?id=eq.${encodeURIComponent(d.id)}&select=id,name,dish,created_at,updated_at`,
+          next,
+          token,
+        ),
       );
       editingId = null;
       if (Array.isArray(rows) && rows.length > 0) {
@@ -654,6 +672,15 @@ export async function mountHost(el, { year }) {
         fail(err, '');
         return;
       }
+      if (isPermissionError(err)) {
+        show([
+          h('h1', { text: 'Halolidays host' }),
+          h('p', { className: 'host-error', text: "You don't have permission to see this." }),
+          button('Try again', 'btn btn-primary', () => void load()),
+          button('Sign out', 'btn btn-plain', () => void doSignOut()),
+        ]);
+        return;
+      }
       show([
         h('h1', { text: 'Halolidays host' }),
         h('p', { className: 'host-error', text: "Couldn't load replies. Check your connection and try again." }),
@@ -663,7 +690,7 @@ export async function mountHost(el, { year }) {
   }
 
   if (!getSession()) {
-    renderSignIn();
+    renderSignIn(link.error ? 'That link expired. Send a new one.' : undefined);
     return;
   }
   await load();

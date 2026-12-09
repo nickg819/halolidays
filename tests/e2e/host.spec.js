@@ -140,7 +140,7 @@ test.describe('Story 3: host page', () => {
     ]);
     expect(replies.suggestedFilename()).toBe('halolidays-2026-replies.csv');
     const rcsv = fs.readFileSync(/** @type {string} */ (await replies.path()), 'utf8');
-    const rlines = rcsv.replace(/^﻿/, '').trim().split('\r\n');
+    const rlines = rcsv.replace(/^\uFEFF/, '').trim().split('\r\n');
     expect(rlines[0]).toBe('Name,Answer,Party size,Note,Replied (Pacific),Last changed (Pacific)');
     expect(rlines).toHaveLength(5);
     expect(rlines[1]).toMatch(/^Ana,Going,3,No nuts,\d{4}-\d{2}-\d{2} \d{2}:\d{2},/);
@@ -153,7 +153,7 @@ test.describe('Story 3: host page', () => {
     ]);
     expect(foodDl.suggestedFilename()).toBe('halolidays-2026-food.csv');
     const fcsv = fs.readFileSync(/** @type {string} */ (await foodDl.path()), 'utf8');
-    const flines = fcsv.replace(/^﻿/, '').trim().split('\r\n');
+    const flines = fcsv.replace(/^\uFEFF/, '').trim().split('\r\n');
     expect(flines[0]).toBe('Name,Dish,Added (Pacific),Last changed (Pacific)');
     expect(flines[1]).toMatch(/^Ana,Tamales,/);
     expect(flines[2]).toMatch(/^Bo,"Pie, apple",/);

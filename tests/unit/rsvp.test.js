@@ -251,6 +251,10 @@ describe('mountRsvp', () => {
     send();
     await flush();
     expect(errorFor('party_size').textContent).toBe('Enter a number from 1 to 20.');
+    db.submitError = { code: 'P0001', message: 'invalid_note' };
+    send();
+    await flush();
+    expect(errorFor('note').textContent).toBe('Use up to 300 characters.');
     db.submitError = { code: '23514', message: 'check' };
     send();
     await flush();
@@ -277,11 +281,19 @@ describe('mountRsvp', () => {
     expect(el.textContent).not.toContain('You already replied.');
   });
 
-  it('S1.5 if the saved-reply check fails, the form still shows', async () => {
+  it('S1.5 if the saved-reply check fails, the form still shows with a short notice', async () => {
     const { fetchMock } = backend({ getMy: 'fail' });
     vi.stubGlobal('fetch', fetchMock);
     await mountRsvp(el, { year: 2026 });
     expect(q('form')).not.toBeNull();
+    expect(q('[data-load-failed]').textContent).toBe("Couldn't check for an earlier reply. You can still send one.");
+  });
+
+  it('S1.5 no load notice when the saved-reply check works', async () => {
+    const { fetchMock } = backend();
+    vi.stubGlobal('fetch', fetchMock);
+    await mountRsvp(el, { year: 2026 });
+    expect(q('[data-load-failed]')).toBeNull();
   });
 
   it('S1.6 Change reply prefills the form and sending updates the same row', async () => {

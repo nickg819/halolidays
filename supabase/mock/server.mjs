@@ -693,7 +693,7 @@ export async function start(port = 54329) {
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(port, () => {
+    server.listen(port, '127.0.0.1', () => {
       server.off('error', reject);
       resolve(undefined);
     });
@@ -704,7 +704,7 @@ export async function start(port = 54329) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.MOCK_PORT) || 54329;
   start(port)
-    .then(() => console.log(`mock api listening on http://localhost:${port}`))
+    .then(() => console.log(`mock api listening on http://127.0.0.1:${port}`))
     .catch((err) => {
       console.error(err);
       process.exit(1);

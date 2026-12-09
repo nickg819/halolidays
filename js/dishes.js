@@ -277,6 +277,8 @@ export async function mountDishes(el, { year }) {
   // Add flow
   /** @type {string | null} Kept across failed sends so a retry can't double-add. */
   let pendingId = null;
+  /** @type {string} Name and dish sent with pendingId. A change gets a new id. */
+  let pendingText = '';
   let adding = false;
 
   openAdd.addEventListener('click', () => {
@@ -306,7 +308,11 @@ export async function mountDishes(el, { year }) {
     adding = true;
     addSend.disabled = true;
     addSend.textContent = 'Adding...';
-    pendingId = pendingId ?? newId();
+    // Same text: reuse the id so a retry of a send that did land can't double-add.
+    // Changed text: a new id, so the change isn't lost to the earlier row.
+    const text = JSON.stringify([input.name.trim(), input.dish.trim()]);
+    if (!pendingId || text !== pendingText) pendingId = newId();
+    pendingText = text;
     const sendId = pendingId;
     try {
       const row = await rpc('add_dish', {

@@ -145,11 +145,11 @@ describe('host calls', () => {
     expect(init.headers.Prefer).toBe('return=minimal');
   });
 
-  it('maps 401 and 403 on host calls to auth', async () => {
+  it('maps 401 on host calls to auth and 403 to permission', async () => {
     fetchMock.mockResolvedValueOnce(res(401, { code: 'PGRST301' }));
     expect(await caught(() => hostGet('/x', 't'))).toMatchObject({ kind: 'auth', code: 'auth' });
     fetchMock.mockResolvedValueOnce(res(403, { code: '42501' }));
-    expect(await caught(() => hostDelete('/x', 't'))).toMatchObject({ kind: 'auth', code: 'auth' });
+    expect(await caught(() => hostDelete('/x', 't'))).toMatchObject({ kind: 'permission', code: 'permission' });
   });
 
   it('maps host 404 to config and 5xx to network', async () => {

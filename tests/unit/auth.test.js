@@ -33,17 +33,18 @@ afterEach(() => {
 const putSession = (s) => sessionStorage.setItem(KEY, JSON.stringify(s));
 
 describe('readSessionFromHash', () => {
-  it('returns null and leaves the URL alone with no hash or an unrelated hash', () => {
-    expect(readSessionFromHash()).toBeNull();
+  it('returns no session and leaves the URL alone with no hash or an unrelated hash', () => {
+    expect(readSessionFromHash()).toEqual({ session: null, error: false });
     history.replaceState(null, '', '/host/#replies');
-    expect(readSessionFromHash()).toBeNull();
+    expect(readSessionFromHash()).toEqual({ session: null, error: false });
     expect(location.hash).toBe('#replies');
   });
 
   it('stores the magic-link session and clears the hash', () => {
     vi.useFakeTimers({ now: 1_000_000 });
     history.replaceState(null, '', '/host/?x=1#access_token=abc&refresh_token=r1&expires_in=3600&token_type=bearer');
-    const s = readSessionFromHash();
+    const { session: s, error } = readSessionFromHash();
+    expect(error).toBe(false);
     expect(s).toEqual({ access_token: 'abc', refresh_token: 'r1', expires_at: 1_000_000 + 3600_000 });
     expect(location.hash).toBe('');
     expect(location.search).toBe('?x=1');
@@ -53,14 +54,14 @@ describe('readSessionFromHash', () => {
   it('uses expires_at (seconds) when expires_in is missing, else one hour', () => {
     vi.useFakeTimers({ now: 5_000 });
     history.replaceState(null, '', '/host/#access_token=a&refresh_token=r&expires_at=2000000000');
-    expect(readSessionFromHash()?.expires_at).toBe(2_000_000_000_000);
+    expect(readSessionFromHash().session?.expires_at).toBe(2_000_000_000_000);
     history.replaceState(null, '', '/host/#access_token=a&refresh_token=r');
-    expect(readSessionFromHash()?.expires_at).toBe(5_000 + 3600_000);
+    expect(readSessionFromHash().session?.expires_at).toBe(5_000 + 3600_000);
   });
 
-  it('clears an error hash without storing anything', () => {
+  it('flags an error hash, clears it, and stores nothing', () => {
     history.replaceState(null, '', '/host/#error=access_denied&error_code=otp_expired');
-    expect(readSessionFromHash()).toBeNull();
+    expect(readSessionFromHash()).toEqual({ session: null, error: true });
     expect(location.hash).toBe('');
     expect(sessionStorage.getItem(KEY)).toBeNull();
   });
@@ -70,7 +71,7 @@ describe('readSessionFromHash', () => {
       throw new Error('blocked');
     });
     history.replaceState(null, '', '/host/#access_token=a&refresh_token=r&expires_in=60');
-    expect(readSessionFromHash()?.access_token).toBe('a');
+    expect(readSessionFromHash().session?.access_token).toBe('a');
   });
 });
 
@@ -113,9 +114,23 @@ describe('requestLink', () => {
     await expect(requestLink('a@b.c')).resolves.toBeUndefined();
   });
 
-  it('rejects when the request never reaches the server', async () => {
+  it('rejects with network when the request never reaches the server', async () => {
     fetchMock.mockRejectedValue(new TypeError('offline'));
-    await expect(requestLink('a@b.c')).rejects.toThrow();
+    await expect(requestLink('a@b.c')).rejects.toMatchObject({ kind: 'network', code: 'network' });
+  });
+
+  it('rejects with rate_limited on 429', async () => {
+    fetchMock.mockResolvedValue(res(429, { msg: 'slow down' }));
+    await expect(requestLink('a@b.c')).rejects.toMatchObject({ kind: 'network', code: 'rate_limited' });
+  });
+
+  it('rejects with network on 5xx and other statuses', async () => {
+    fetchMock.mockResolvedValueOnce(res(500));
+    await expect(requestLink('a@b.c')).rejects.toMatchObject({ code: 'network' });
+    fetchMock.mockResolvedValueOnce(res(503));
+    await expect(requestLink('a@b.c')).rejects.toMatchObject({ code: 'network' });
+    fetchMock.mockResolvedValueOnce(res(404));
+    await expect(requestLink('a@b.c')).rejects.toMatchObject({ code: 'network' });
   });
 });
 
@@ -166,10 +181,17 @@ describe('refresh', () => {
     expect(await refresh()).toBeNull();
   });
 
-  it('returns null but keeps the session when offline', async () => {
+  it('rejects with network but keeps the session when offline', async () => {
     putSession({ access_token: 'old', refresh_token: 'r1', expires_at: 1 });
     fetchMock.mockRejectedValue(new TypeError('offline'));
-    expect(await refresh()).toBeNull();
+    await expect(refresh()).rejects.toMatchObject({ kind: 'network', code: 'network' });
+    expect(getSession()?.access_token).toBe('old');
+  });
+
+  it('rejects with network but keeps the session on a 5xx', async () => {
+    putSession({ access_token: 'old', refresh_token: 'r1', expires_at: 1 });
+    fetchMock.mockResolvedValue(res(503));
+    await expect(refresh()).rejects.toMatchObject({ kind: 'network' });
     expect(getSession()?.access_token).toBe('old');
   });
 });

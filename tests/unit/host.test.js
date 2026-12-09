@@ -260,6 +260,45 @@ describe('mountHost', () => {
     expect(btn(el, 'Send sign-in link').disabled).toBe(false);
   });
 
+  it('sign-in form: 429 says to wait; 5xx shows an error; neither says Check your email', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response('{}', { status: 429 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await mountHost(el, { year: 2026 });
+    /** @type {HTMLInputElement} */ (el.querySelector('input')).value = 'host@example.test';
+    el.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    expect(el.querySelector('.host-error')?.textContent).toBe('Too many tries. Wait a few minutes and try again.');
+    expect(el.textContent).not.toContain('Check your email');
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    el.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await flush();
+    expect(el.querySelector('.host-error')?.textContent).toMatch(/Couldn't send the link/);
+    expect(el.textContent).not.toContain('Check your email');
+    expect(btn(el, 'Send sign-in link').disabled).toBe(false);
+  });
+
+  it('sign-in form: 400 and 422 still show Check your email', async () => {
+    for (const status of [400, 422]) {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status })));
+      await mountHost(el, { year: 2026 });
+      /** @type {HTMLInputElement} */ (el.querySelector('input')).value = 'host@example.test';
+      el.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+      await flush();
+      expect(el.textContent).toContain('Check your email for a sign-in link.');
+    }
+  });
+
+  it('a magic link that comes back with #error says the link expired', async () => {
+    const { fetchMock } = backend();
+    vi.stubGlobal('fetch', fetchMock);
+    history.replaceState(null, '', '/host/#error=access_denied&error_code=otp_expired&error_description=x');
+    await mountHost(el, { year: 2026 });
+    expect(location.hash).toBe('');
+    expect(el.querySelector('.host-notice')?.textContent).toBe('That link expired. Send a new one.');
+    expect(el.querySelector('input[type=email]')).not.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('reads the magic-link session from the URL hash', async () => {
     const { fetchMock } = backend();
     vi.stubGlobal('fetch', fetchMock);
@@ -394,7 +433,7 @@ describe('mountHost', () => {
     btn(el, 'Save').click();
     await flush();
     const patch = db.calls.find((c) => c.method === 'PATCH');
-    expect(patch?.url).toBe('/rest/v1/dishes?id=eq.d1');
+    expect(patch?.url).toBe('/rest/v1/dishes?id=eq.d1&select=id,name,dish,created_at,updated_at');
     expect(patch?.body).toEqual({ dish: 'Pork tamales', name: 'Ana M' });
     expect(el.querySelector('tr[data-id="d1"]')?.textContent).toContain('Pork tamales');
     expect(el.querySelector('.host-status')?.textContent).toBe('Dish saved.');
@@ -538,6 +577,78 @@ describe('mountHost', () => {
     signIn('stale');
     await mountHost(el, { year: 2026 });
     expect(el.textContent).toContain('Your session ended. Sign in again.');
+  });
+
+  it('S3 edge: a network failure during refresh keeps the session and shows Try again', async () => {
+    const { fetchMock, db } = backend({ rsvps: [R('1', 'Ana', 'going', 3)] });
+    let offline = true;
+    db.overrides.push((call) => {
+      if (offline && call.url.startsWith('/auth/v1/token')) throw new TypeError('offline');
+      return undefined;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    signIn('test-host', 'good-refresh', Date.now() - 1000);
+    await mountHost(el, { year: 2026 });
+    expect(el.textContent).not.toContain('Your session ended.');
+    expect(el.textContent).toContain("Couldn't load replies.");
+    expect(sessionStorage.getItem('halolidays:host')).not.toBeNull();
+    offline = false;
+    btn(el, 'Try again').click();
+    await flush();
+    await flush();
+    expect(el.textContent).toContain('Ana');
+  });
+
+  it('S3 edge: a network failure during refresh mid-session keeps the session', async () => {
+    const { fetchMock, db } = backend({ rsvps: [R('1', 'Ana', 'going', 3)] });
+    vi.stubGlobal('fetch', fetchMock);
+    signIn();
+    await mountHost(el, { year: 2026 });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    db.validTokens.clear();
+    db.overrides.push((call) => {
+      if (call.url.startsWith('/auth/v1/token')) throw new TypeError('offline');
+      return undefined;
+    });
+    btn(el, 'Delete').click();
+    await flush();
+    await flush();
+    expect(el.textContent).not.toContain('Your session ended.');
+    expect(el.querySelector('.host-status')?.textContent).toBe("Couldn't delete that reply. Try again.");
+    expect(sessionStorage.getItem('halolidays:host')).not.toBeNull();
+    expect(btn(el, 'Delete').disabled).toBe(false);
+  });
+
+  it('403 on a host call is a permission error, not a sign-out', async () => {
+    const { fetchMock, db } = backend({ rsvps: [R('1', 'Ana', 'going', 3)] });
+    vi.stubGlobal('fetch', fetchMock);
+    signIn();
+    await mountHost(el, { year: 2026 });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    db.overrides.push((call) =>
+      call.method === 'DELETE' ? new Response(JSON.stringify({ code: '42501' }), { status: 403 }) : undefined,
+    );
+    btn(el, 'Delete').click();
+    await flush();
+    expect(el.querySelector('.host-status')?.textContent).toBe("You don't have permission to do that.");
+    expect(el.textContent).toContain('Ana');
+    expect(sessionStorage.getItem('halolidays:host')).not.toBeNull();
+    expect(db.calls.some((c) => c.url.startsWith('/auth/v1/'))).toBe(false);
+  });
+
+  it('403 while loading shows a permission message with Try again and Sign out', async () => {
+    const { fetchMock, db } = backend({ rsvps: [R('1', 'Ana', 'going', 3)] });
+    db.overrides.push((call) => (call.url.startsWith('/rest/') ? new Response('{}', { status: 403 }) : undefined));
+    vi.stubGlobal('fetch', fetchMock);
+    signIn();
+    await mountHost(el, { year: 2026 });
+    expect(el.textContent).toContain("You don't have permission to see this.");
+    expect(btn(el, 'Try again')).toBeTruthy();
+    expect(sessionStorage.getItem('halolidays:host')).not.toBeNull();
+    btn(el, 'Sign out').click();
+    await flush();
+    expect(sessionStorage.getItem('halolidays:host')).toBeNull();
+    expect(el.querySelector('input[type=email]')).not.toBeNull();
   });
 
   it('load failure shows Try again, which reloads', async () => {

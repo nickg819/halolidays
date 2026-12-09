@@ -1,6 +1,6 @@
 // Host auth via Supabase Auth REST (email magic link). Session lives in sessionStorage.
 
-import { getBase } from './api.js';
+import { ApiError, getBase } from './api.js';
 
 const STORAGE_KEY = 'halolidays:host';
 
@@ -70,15 +70,18 @@ function toSession(data) {
 }
 
 /**
- * Read a session from the magic-link URL hash, store it, and clear the hash.
- * @returns {Session | null}
+ * Read the magic-link URL hash: store a session if there is one, and clear the hash.
+ * `error` is true when the link came back with `#error=...` (expired or already used).
+ * @returns {{ session: Session | null, error: boolean }}
  */
 export function readSessionFromHash() {
   const hash = location.hash.startsWith('#') ? location.hash.slice(1) : location.hash;
-  if (!hash) return null;
+  if (!hash) return { session: null, error: false };
   const params = new URLSearchParams(hash);
-  if (!params.has('access_token') && !params.has('error') && !params.has('error_code')) return null;
+  const error = params.has('error') || params.has('error_code');
+  if (!params.has('access_token') && !error) return { session: null, error: false };
   history.replaceState(null, '', location.pathname + location.search);
+  if (error) return { session: null, error: true };
   const session = toSession({
     access_token: params.get('access_token'),
     refresh_token: params.get('refresh_token'),
@@ -86,7 +89,7 @@ export function readSessionFromHash() {
     expires_at: params.get('expires_at'),
   });
   if (session) store(session);
-  return session;
+  return { session, error: false };
 }
 
 /**
@@ -118,31 +121,42 @@ function headers(token) {
 }
 
 /**
- * Request a magic link. Resolves the same way for unknown emails.
- * Rejects only when the request never reaches the server.
+ * Request a magic link. Resolves for 200, 400 and 422 alike, so the response
+ * never tells whether an email has an account.
+ * Rejects with ApiError: 'rate_limited' for 429, 'network' for 5xx, any other
+ * status, or a request that never reaches the server.
  * @param {string} email
  * @returns {Promise<void>}
+ * @throws {ApiError}
  */
 export async function requestLink(email) {
   const { url } = getBase();
   const redirect = `${location.origin}/host/`;
-  const res = await fetch(`${url}/auth/v1/otp?redirect_to=${encodeURIComponent(redirect)}`, {
-    method: 'POST',
-    headers: headers(),
-    body: JSON.stringify({ email: email.trim(), create_user: false }),
-  });
-  // 200, 400 and 422 (and anything else) all look the same to the user,
-  // so the response never tells whether an email has an account.
-  void res;
+  let res;
+  try {
+    res = await fetch(`${url}/auth/v1/otp?redirect_to=${encodeURIComponent(redirect)}`, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify({ email: email.trim(), create_user: false }),
+    });
+  } catch {
+    throw new ApiError('network', 'network');
+  }
+  if (res.status === 200 || res.status === 400 || res.status === 422) return;
+  if (res.status === 429) throw new ApiError('network', 'rate_limited');
+  throw new ApiError('network', 'network');
 }
 
 /** @type {Promise<Session | null> | null} */
 let pendingRefresh = null;
 
 /**
- * Exchange the refresh token for a new session. Null if refresh fails.
+ * Exchange the refresh token for a new session. Null (and the session cleared)
+ * when the server rejects it. A network failure keeps the session and rejects
+ * with ApiError 'network', so the caller can offer Try again.
  * Calls made while one is in flight share it, so a rotated refresh token is used once.
  * @returns {Promise<Session | null>}
+ * @throws {ApiError}
  */
 export function refresh() {
   if (!pendingRefresh) {
@@ -153,7 +167,10 @@ export function refresh() {
   return pendingRefresh;
 }
 
-/** @returns {Promise<Session | null>} */
+/**
+ * @returns {Promise<Session | null>}
+ * @throws {ApiError}
+ */
 async function doRefresh() {
   const current = getSession();
   if (!current || !current.refresh_token) {
@@ -169,8 +186,9 @@ async function doRefresh() {
       body: JSON.stringify({ refresh_token: current.refresh_token }),
     });
   } catch {
-    return null;
+    throw new ApiError('network', 'network');
   }
+  if (res.status >= 500) throw new ApiError('network', 'network');
   if (!res.ok) {
     clear();
     return null;

@@ -18,7 +18,7 @@ const FIELD_CODES = {
   invalid_name: ['name', 'Please add your name.'],
   invalid_answer: ['answer', 'Please pick one.'],
   invalid_party_size: ['party_size', 'Enter a number from 1 to 20.'],
-  invalid_note: ['note', 'Keep the note to 300 characters.'],
+  invalid_note: ['note', 'Use up to 300 characters.'],
 };
 
 /**
@@ -100,16 +100,23 @@ export async function mountRsvp(el, { year }) {
 
   /** @type {SavedRsvp | null} */
   let saved = null;
+  let checkFailed = false;
   try {
     saved = await rpc('get_my_rsvp', { p_year: year, p_token: deviceToken() });
   } catch {
-    // Could not check for a saved reply. Show the form; sending updates
-    // the same row for this device anyway.
+    // Could not check for a saved reply. Show the form with a short notice;
+    // sending updates the same row for this device anyway.
+    checkFailed = true;
   }
 
   // No row comes back as null or as an object whose id is null.
   if (saved && saved.id != null) showSaved(saved, false);
   else showForm(null);
+  if (checkFailed) {
+    el.prepend(h('p', { class: 'notice', 'data-load-failed': true }, [
+      "Couldn't check for an earlier reply. You can still send one.",
+    ]));
+  }
 
   /**
    * Saved reply view with Change reply.

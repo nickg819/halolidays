@@ -80,3 +80,16 @@ describe('validateDish', () => {
     expect(validateDish({ name: 'n'.repeat(41), dish: 'Pie' }).name).toBeTruthy();
   });
 });
+
+describe('length messages', () => {
+  it('say "up to N characters"', () => {
+    expect(validateRsvp({ name: 'n'.repeat(81), answer: 'cant', party_size: 0, note: '' }).name).toBe(
+      'Use up to 80 characters.',
+    );
+    expect(validateRsvp({ name: 'Ana', answer: 'cant', party_size: 0, note: 'x'.repeat(301) }).note).toBe(
+      'Use up to 300 characters.',
+    );
+    expect(validateDish({ name: 'n'.repeat(41), dish: 'Pie' }).name).toBe('Use up to 40 characters.');
+    expect(validateDish({ name: 'Ana', dish: 'd'.repeat(81) }).dish).toBe('Use up to 80 characters.');
+  });
+});

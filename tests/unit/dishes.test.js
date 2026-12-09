@@ -22,7 +22,11 @@ function backend(seed = []) {
     hold: null,
   };
   const json = (s, b) => new Response(JSON.stringify(b), { status: s });
-  const pub = ({ token, ...d }) => d;
+  const pub = (row) => {
+    const d = { ...row };
+    delete d.token;
+    return d;
+  };
   const fetchMock = vi.fn(async (url, init) => {
     const fn = String(url).split('/rpc/')[1];
     const b = JSON.parse(init.body);
@@ -187,7 +191,7 @@ describe('mountDishes', () => {
     submitAdd();
     await flush();
     expect(q('[id^="dish-name-error"]').hidden).toBe(true);
-    expect(q('[id^="dish-dish-error"]').textContent).toBe('Keep it under 80 characters.');
+    expect(q('[id^="dish-dish-error"]').textContent).toBe('Use up to 80 characters.');
     expect(dishIn().getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(dishIn());
     expect(db.calls.some((c) => c.fn === 'add_dish')).toBe(false);
@@ -234,6 +238,41 @@ describe('mountDishes', () => {
     expect(ids).toHaveLength(2);
     expect(ids[0]).toBe(ids[1]);
     expect(rowsText()).toEqual(['Bo Flan']);
+  });
+
+  it('S2.4 a retry after the text changed gets a new id', async () => {
+    const { fetchMock, db } = backend();
+    vi.stubGlobal('fetch', fetchMock);
+    await mountDishes(el, { year: 2026 });
+    // The first send lands on the server but the reply is lost.
+    const realFetch = fetchMock.getMockImplementation();
+    fetchMock.mockImplementationOnce(async (url, init) => {
+      await realFetch?.(url, init);
+      throw new TypeError('offline');
+    });
+    await addDish('Bo', 'Flan');
+    expect(button('Try again')).toBeTruthy();
+    dishIn().value = 'Churros';
+    submitAdd();
+    await flush();
+    const ids = db.calls.filter((c) => c.fn === 'add_dish').map((c) => c.body.p_id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
+    expect(rowsText()).toContain('Bo Churros');
+  });
+
+  it('S2.4 a retry with only whitespace changes keeps the id', async () => {
+    const { fetchMock, db } = backend();
+    vi.stubGlobal('fetch', fetchMock);
+    await mountDishes(el, { year: 2026 });
+    db.fail.add_dish = 'throw';
+    await addDish('Bo', 'Flan');
+    dishIn().value = ' Flan ';
+    submitAdd();
+    await flush();
+    const ids = db.calls.filter((c) => c.fn === 'add_dish').map((c) => c.body.p_id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
   });
 
   it('S2.4 offline and config errors give a message with Try again', async () => {

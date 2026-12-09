@@ -2,12 +2,12 @@
 
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
-/** @typedef {'field' | 'not_found' | 'network' | 'auth' | 'config'} ApiErrorKind */
+/** @typedef {'field' | 'not_found' | 'network' | 'auth' | 'permission' | 'config'} ApiErrorKind */
 
 export class ApiError extends Error {
   /**
    * @param {ApiErrorKind} kind
-   * @param {string} code Error code, e.g. 'invalid_name', 'invalid_input', 'not_found', 'network', 'config_error'.
+   * @param {string} code Error code, e.g. 'invalid_name', 'invalid_input', 'not_found', 'network', 'permission', 'config_error'.
    */
   constructor(kind, code) {
     super(code);
@@ -84,7 +84,8 @@ async function toError(res, isHost) {
     return new ApiError('field', message || 'invalid_input');
   }
   if (status === 400 && code === '23514') return new ApiError('field', 'invalid_input');
-  if (isHost && status === 403) return new ApiError('auth', 'auth');
+  // 403 means signed in but not allowed: a permission error, not a sign-out.
+  if (isHost && status === 403) return new ApiError('permission', 'permission');
   // 404 and any other unexpected 4xx: wrong URL, key, or request shape.
   return new ApiError('config', 'config_error');
 }
