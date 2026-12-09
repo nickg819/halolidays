@@ -1,21 +1,6 @@
 // Host auth via Supabase Auth REST (email magic link). Session lives in sessionStorage.
 
-import { SUPABASE_KEY, SUPABASE_URL } from './config.js';
-
-// GAP: js/api.js keeps its base URL and key private (no getter), so this mirrors its rule.
-// setBase() overrides in api.js do not reach these auth calls. Replace with api.js's getter once it has one.
-const LOCAL_URL = 'http://localhost:54329';
-const LOCAL_KEY = 'local-test-key';
-
-/**
- * Same base URL and key rule as js/api.js.
- * @returns {{ url: string, key: string }}
- */
-function getBase() {
-  const host = typeof location === 'undefined' ? '' : location.hostname;
-  if (host === 'localhost' || host === '127.0.0.1') return { url: LOCAL_URL, key: LOCAL_KEY };
-  return { url: SUPABASE_URL.replace(/\/+$/, ''), key: SUPABASE_KEY };
-}
+import { getBase } from './api.js';
 
 const STORAGE_KEY = 'halolidays:host';
 

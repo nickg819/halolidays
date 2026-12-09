@@ -23,6 +23,7 @@ const FIELD_CODES = {
 
 /**
  * @typedef {object} SavedRsvp
+ * @property {string | null} [id]
  * @property {string} name
  * @property {string} answer
  * @property {number} party_size
@@ -106,7 +107,8 @@ export async function mountRsvp(el, { year }) {
     // the same row for this device anyway.
   }
 
-  if (saved) showSaved(saved, false);
+  // No row comes back as null or as an object whose id is null.
+  if (saved && saved.id != null) showSaved(saved, false);
   else showForm(null);
 
   /**

@@ -35,8 +35,11 @@ export function setBase(url, key) {
   override = { url: url.replace(/\/+$/, ''), key };
 }
 
-/** @returns {{ url: string, key: string }} */
-function base() {
+/**
+ * Base URL and key: the setBase() override, the local stack on localhost, else config.
+ * @returns {{url: string, key: string}}
+ */
+export function getBase() {
   if (override) return override;
   const host = typeof location === 'undefined' ? '' : location.hostname;
   if (host === 'localhost' || host === '127.0.0.1') return { url: LOCAL_URL, key: LOCAL_KEY };
@@ -94,7 +97,7 @@ async function toError(res, isHost) {
  * @returns {Promise<Response>}
  */
 async function send(method, path, opts) {
-  const { url, key } = base();
+  const { url, key } = getBase();
   /** @type {Record<string, string>} */
   const headers = { apikey: key, 'Content-Type': 'application/json' };
   const isHost = opts.token !== undefined;

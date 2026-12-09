@@ -4,7 +4,8 @@
 -- Uses extensions.digest (pgcrypto lives in the extensions schema on Supabase).
 -- remove_dish returns json ({ "removed": true }).
 
-create extension if not exists pgcrypto;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 
 -- Tables ---------------------------------------------------------------------
 
