@@ -15,11 +15,19 @@ export default [
     },
   },
   {
-    files: ['supabase/mock/**/*.mjs', 'tests/**/*.js', '*.config.js'],
+    files: ['supabase/mock/**/*.mjs', '*.config.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
       globals: { ...globals.node },
+    },
+  },
+  {
+    files: ['tests/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { ...globals.node, ...globals.browser },
     },
   },
 ];
