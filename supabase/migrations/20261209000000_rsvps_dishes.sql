@@ -1,6 +1,7 @@
 -- RSVPs and food signups (blueprint v1, section 2).
 --
 -- Return types: rsvp_public and dish_public are defined as composite types below.
+-- Uses extensions.digest (pgcrypto lives in the extensions schema on Supabase).
 -- remove_dish returns json ({ "removed": true }).
 
 create extension if not exists pgcrypto;
@@ -97,7 +98,12 @@ create type public.dish_public as (
   updated_at timestamptz
 );
 
--- Guest functions (stubs) ------------------------------------------------------
+-- Guest functions ------------------------------------------------------------
+--
+-- Token rule: ^[A-Za-z0-9_-]{43}$ (32 random bytes, base64url). Only the
+-- sha256 hex of the token is stored. Inputs are validated here, before any
+-- write, so callers get a specific error code (errcode P0001) rather than a
+-- generic check-constraint violation.
 
 create function public.submit_rsvp(p_year int, p_name text, p_answer text, p_party_size int, p_note text, p_token text)
 returns public.rsvp_public
@@ -105,8 +111,51 @@ language plpgsql
 security definer
 set search_path = public, extensions
 as $$
+declare
+  v_name text := btrim(p_name);
+  v_answer text := btrim(p_answer);
+  v_note text := coalesce(btrim(p_note), '');
+  v_party int;
+  v_hash text;
+  r public.rsvp_public;
 begin
-  raise exception 'not implemented';
+  if p_year is null or p_year not between 2026 and 2100 then
+    raise exception 'invalid_year' using errcode = 'P0001';
+  end if;
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{43}$' then
+    raise exception 'invalid_token' using errcode = 'P0001';
+  end if;
+  if v_name is null or char_length(v_name) not between 1 and 80 then
+    raise exception 'invalid_name' using errcode = 'P0001';
+  end if;
+  if v_answer is null or v_answer not in ('going', 'maybe', 'cant') then
+    raise exception 'invalid_answer' using errcode = 'P0001';
+  end if;
+  if v_answer = 'cant' then
+    v_party := 0;
+  elsif p_party_size is null or p_party_size not between 1 and 20 then
+    raise exception 'invalid_party_size' using errcode = 'P0001';
+  else
+    v_party := p_party_size;
+  end if;
+  if char_length(v_note) > 300 then
+    raise exception 'invalid_note' using errcode = 'P0001';
+  end if;
+
+  v_hash := encode(extensions.digest(p_token, 'sha256'), 'hex');
+
+  insert into public.rsvps as t (year, name, answer, party_size, note, edit_token_hash)
+  values (p_year, v_name, v_answer, v_party, v_note, v_hash)
+  on conflict (year, edit_token_hash) do update
+    set name = excluded.name,
+        answer = excluded.answer,
+        party_size = excluded.party_size,
+        note = excluded.note,
+        updated_at = now()
+  returning t.id, t.year, t.name, t.answer, t.party_size, t.note, t.created_at, t.updated_at
+  into r;
+
+  return r;
 end;
 $$;
 
@@ -116,8 +165,26 @@ language plpgsql
 security definer
 set search_path = public, extensions
 as $$
+declare
+  r public.rsvp_public;
 begin
-  raise exception 'not implemented';
+  if p_year is null or p_year not between 2026 and 2100 then
+    raise exception 'invalid_year' using errcode = 'P0001';
+  end if;
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{43}$' then
+    raise exception 'invalid_token' using errcode = 'P0001';
+  end if;
+
+  select t.id, t.year, t.name, t.answer, t.party_size, t.note, t.created_at, t.updated_at
+    into r
+    from public.rsvps t
+   where t.year = p_year
+     and t.edit_token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex');
+
+  if not found then
+    return null;
+  end if;
+  return r;
 end;
 $$;
 
@@ -128,7 +195,15 @@ security definer
 set search_path = public, extensions
 as $$
 begin
-  raise exception 'not implemented';
+  if p_year is null or p_year not between 2026 and 2100 then
+    raise exception 'invalid_year' using errcode = 'P0001';
+  end if;
+
+  return query
+    select t.id, t.year, t.name, t.dish, t.created_at, t.updated_at
+      from public.dishes t
+     where t.year = p_year
+     order by t.created_at asc, t.id asc;
 end;
 $$;
 
@@ -138,8 +213,45 @@ language plpgsql
 security definer
 set search_path = public, extensions
 as $$
+declare
+  v_name text := btrim(p_name);
+  v_dish text := btrim(p_dish);
+  v_hash text;
+  r public.dish_public;
 begin
-  raise exception 'not implemented';
+  if p_id is null then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if p_year is null or p_year not between 2026 and 2100 then
+    raise exception 'invalid_year' using errcode = 'P0001';
+  end if;
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{43}$' then
+    raise exception 'invalid_token' using errcode = 'P0001';
+  end if;
+  if v_name is null or char_length(v_name) not between 1 and 40 then
+    raise exception 'invalid_name' using errcode = 'P0001';
+  end if;
+  if v_dish is null or char_length(v_dish) not between 1 and 80 then
+    raise exception 'invalid_dish' using errcode = 'P0001';
+  end if;
+
+  v_hash := encode(extensions.digest(p_token, 'sha256'), 'hex');
+
+  -- Idempotent: a retry with the same client-generated id is a no-op.
+  insert into public.dishes (id, year, name, dish, edit_token_hash)
+  values (p_id, p_year, v_name, v_dish, v_hash)
+  on conflict (id) do nothing;
+
+  select t.id, t.year, t.name, t.dish, t.created_at, t.updated_at
+    into r
+    from public.dishes t
+   where t.id = p_id
+     and t.edit_token_hash = v_hash;
+
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  return r;
 end;
 $$;
 
@@ -149,8 +261,29 @@ language plpgsql
 security definer
 set search_path = public, extensions
 as $$
+declare
+  v_dish text := btrim(p_dish);
+  r public.dish_public;
 begin
-  raise exception 'not implemented';
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{43}$' then
+    raise exception 'invalid_token' using errcode = 'P0001';
+  end if;
+  if v_dish is null or char_length(v_dish) not between 1 and 80 then
+    raise exception 'invalid_dish' using errcode = 'P0001';
+  end if;
+
+  update public.dishes t
+     set dish = v_dish,
+         updated_at = now()
+   where t.id = p_id
+     and t.edit_token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+  returning t.id, t.year, t.name, t.dish, t.created_at, t.updated_at
+  into r;
+
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  return r;
 end;
 $$;
 
@@ -161,7 +294,18 @@ security definer
 set search_path = public, extensions
 as $$
 begin
-  raise exception 'not implemented';
+  if p_token is null or p_token !~ '^[A-Za-z0-9_-]{43}$' then
+    raise exception 'invalid_token' using errcode = 'P0001';
+  end if;
+
+  delete from public.dishes t
+   where t.id = p_id
+     and t.edit_token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex');
+
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  return json_build_object('removed', true);
 end;
 $$;
 
