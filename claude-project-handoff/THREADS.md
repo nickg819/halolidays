@@ -8,7 +8,7 @@ Five threads existed in the old project. Dates are Pacific. Every branch below i
 | Polish the invite mockups | Done (not marked resolved) | [claude/project-thread-7lom4b](https://github.com/nickg819/halolidays/tree/claude/project-thread-7lom4b) | [PR 2](https://github.com/nickg819/halolidays/pull/2), [PR 3](https://github.com/nickg819/halolidays/pull/3), [PR 4](https://github.com/nickg819/halolidays/pull/4), all merged |
 | Build RSVPs and food signups | Cancelled, resolved Dec 9 | [claude/project-thread-pz12n4](https://github.com/nickg819/halolidays/tree/claude/project-thread-pz12n4) | [PR 1](https://github.com/nickg819/halolidays/pull/1), draft, closed unmerged |
 | Move party date to Dec 31 | Done, resolved Dec 10 | [claude/project-thread-osxicj](https://github.com/nickg819/halolidays/tree/claude/project-thread-osxicj) | [PR 5](https://github.com/nickg819/halolidays/pull/5), [PR 6](https://github.com/nickg819/halolidays/pull/6), both merged |
-| Hand off project to new account | This thread | [claude-project-handoff](https://github.com/nickg819/halolidays/tree/claude-project-handoff) | "Claude project handoff" PR (see HANDOFF.md) |
+| Hand off project to new account | This thread | [claude-project-handoff](https://github.com/nickg819/halolidays/tree/claude-project-handoff) | [PR 7](https://github.com/nickg819/halolidays/pull/7) "Claude project handoff" |
 
 ## Host the invite on halolidays.com
 - **Purpose:** put the invite on halolidays.com so it can be reused every year.

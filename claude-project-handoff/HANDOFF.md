@@ -28,7 +28,7 @@ The 2026 party: **Halolidays 2026, Thursday, Dec 31, 2026, 2 PM, Casa Gassmann, 
 | [claude/project-thread-7lom4b](https://github.com/nickg819/halolidays/tree/claude/project-thread-7lom4b) | Squash-merged | [PR 2](https://github.com/nickg819/halolidays/pull/2) trophies and white elephant, [PR 3](https://github.com/nickg819/halolidays/pull/3) hosts and copy cuts, [PR 4](https://github.com/nickg819/halolidays/pull/4) responsive layout; all merged Dec 9 |
 | [claude/project-thread-osxicj](https://github.com/nickg819/halolidays/tree/claude/project-thread-osxicj) | Squash-merged | [PR 5](https://github.com/nickg819/halolidays/pull/5) date to Dec 31, [PR 6](https://github.com/nickg819/halolidays/pull/6) time to 2 PM; merged Dec 10 |
 | [claude/project-thread-pz12n4](https://github.com/nickg819/halolidays/tree/claude/project-thread-pz12n4) | Not merged; cancelled | [PR 1](https://github.com/nickg819/halolidays/pull/1) RSVPs and food signups, draft, closed unmerged Dec 9 |
-| [claude-project-handoff](https://github.com/nickg819/halolidays/tree/claude-project-handoff) | This folder | "Claude project handoff" PR, open, not merged |
+| [claude-project-handoff](https://github.com/nickg819/halolidays/tree/claude-project-handoff) | This folder | [PR 7](https://github.com/nickg819/halolidays/pull/7) "Claude project handoff", open, not merged |
 
 Two early commits (`fc1d5ca` initial site, `d74d116` switch to Framed Card) were pushed straight to `main` by the hosting thread before the PR flow started.
 
